@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Do Now – 10 One Mark Wonders</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,sans-serif;background:#f5f5f5;font-weight:400;letter-spacing:0.02em}
+#app{max-width:1080px;margin:0 auto;padding:16px}
+.banner{background:#6B0000;color:#fff;text-align:left;padding:10px 24px;border-radius:8px 8px 0 0}
+.banner h1{font-size:26px;font-weight:400;color:#fff;letter-spacing:0.03em}
+.controls{background:#fff;border:1px solid #ccc;border-top:none;padding:8px 16px;display:flex;flex-direction:column;gap:8px}
+.ctrl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tier-btn{padding:6px 18px;border:1.5px solid #6B0000;background:#fff;color:#6B0000;border-radius:5px;cursor:pointer;font-weight:400;font-size:15px;font-family:inherit;letter-spacing:0.02em}
+.tier-btn.active{background:#6B0000;color:#fff}
+.action-btn{padding:6px 14px;border:1.5px solid #555;background:#fff;color:#333;border-radius:5px;cursor:pointer;font-size:15px;font-weight:400;font-family:inherit;letter-spacing:0.02em}
+.action-btn:hover{background:#eee}
+.ctl-select{padding:6px 10px;border:1.5px solid #555;background:#fff;color:#333;border-radius:5px;font-size:14px;font-family:inherit;cursor:pointer;letter-spacing:0.02em}
+#customDateInput{padding:5px 8px;border:1.5px solid #555;background:#fff;color:#333;border-radius:5px;font-size:14px;font-family:inherit;display:none}
+.sheet{background:#fff;border:1px solid #ccc;border-top:none;padding:12px}
+.q-table{width:100%;border-collapse:collapse}
+.q-table td{border:1.5px solid #444;padding:8px 14px;vertical-align:top;width:50%;height:52px;position:relative}
+.q-row{display:flex;align-items:flex-start;gap:8px}
+.q-num{color:#6B0000;font-size:13px;white-space:nowrap;min-width:24px;padding-top:1px;letter-spacing:0.02em}
+.q-text{font-size:15px;line-height:1.4;letter-spacing:0.025em}
+.regen-btn{position:absolute;top:5px;right:6px;background:none;border:none;cursor:pointer;font-size:15px;color:#666;line-height:1;padding:2px 3px;border-radius:3px;opacity:0.8;transition:opacity .15s,color .15s;}
+.regen-btn:hover{opacity:1;color:#6B0000;}
+.fs-overlay{display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#fff;z-index:9999;overflow:hidden}
+.fs-inner{display:flex;flex-direction:column;width:100%;height:100%}
+.fs-banner{background:#6B0000;color:#fff;text-align:left;padding:12px 28px;flex-shrink:0}
+.fs-banner h1{font-size:26px;font-weight:400;color:#fff;letter-spacing:0.03em}
+.fs-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,1fr);width:100%;height:75%;align-self:flex-start}
+.fs-cell{border:1.5px solid #444;padding:10px 20px;display:flex;align-items:flex-start;gap:10px;overflow:hidden}
+.fs-qnum{color:#6B0000;font-size:16px;white-space:nowrap;padding-top:2px;letter-spacing:0.02em}
+.fs-qtext{font-size:20px;line-height:1.4;letter-spacing:0.025em}
+.close-btn{position:fixed;top:10px;right:20px;font-size:24px;cursor:pointer;color:#fff;z-index:10000;background:transparent;border:none;line-height:1;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="banner"><h1 id="mainBannerTitle">Do Now</h1></div>
+  <div class="controls">
+    <div class="ctrl-row">
+      <div style="display:flex;gap:6px">
+        <button class="tier-btn active" id="btnF" onclick="setTier('F')">Foundation</button>
+        <button class="tier-btn" id="btnH" onclick="setTier('H')">Higher</button>
+      </div>
+      <button class="action-btn" onclick="generate()">&#9654; Generate</button>
+      <button class="action-btn" onclick="openFS()">&#11036; Full Screen</button>
+      <select class="ctl-select" id="yearGroup" onchange="updateBannerTitle()">
+        <option value="">No Year Group</option>
+        <option value="Year 10">Year 10</option>
+        <option value="Year 11">Year 11</option>
+      </select>
+    </div>
+    <div class="ctrl-row">
+      <button class="action-btn" onclick="doPrint()">&#128438; Print only</button>
+      <button class="action-btn" onclick="doDownload()">&#11015; Download</button>
+      <button class="action-btn" onclick="doPrintAndDownload()">&#128438;&#11015; Print &amp; Download</button>
+      <select class="ctl-select" id="dateMode" onchange="onDateMode()">
+        <option value="none">No Date</option>
+        <option value="today">Today's Date</option>
+        <option value="custom">Custom Date</option>
+      </select>
+      <input type="date" id="customDateInput">
+    </div>
+  </div>
+  <div class="sheet"><div id="qtable"></div></div>
+</div>
+
+<div class="fs-overlay" id="fsOverlay">
+  <button class="close-btn" onclick="closeFS()">&#10005;</button>
+  <div class="fs-inner">
+    <div class="fs-banner"><h1 id="fsBannerTitle">Do Now</h1></div>
+    <div class="fs-grid" id="fsGrid"></div>
+  </div>
+</div>
+
+<script>
+var tier='F', currentQs=[], printDate='', yearGroup='';
+
+function getBannerTitle(){
+  return yearGroup ? 'Do Now \u2013 '+yearGroup : 'Do Now';
+}
+
+function updateBannerTitle(){
+  yearGroup=document.getElementById('yearGroup').value;
+  var t=getBannerTitle();
+  document.getElementById('mainBannerTitle').textContent=t;
+  document.getElementById('fsBannerTitle').textContent=t;
+}
+var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function ordinal(n){var s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
+function fmtDate(d){return DAYS[d.getDay()]+', '+ordinal(d.getDate())+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
+
+function onDateMode(){
+  var m=document.getElementById('dateMode').value;
+  var inp=document.getElementById('customDateInput');
+  inp.style.display=m==='custom'?'inline-block':'none';
+  if(m==='today') printDate=fmtDate(new Date());
+  else if(m==='custom') printDate=inp.value?fmtDate(new Date(inp.value+'T12:00:00')):'';
+  else printDate='';
+}
+document.getElementById('customDateInput').addEventListener('change',function(){
+  printDate=this.value?fmtDate(new Date(this.value+'T12:00:00')):'';
+});
+
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=b;b=a%b;a=t;}return a;}
+function frac(n,d){var g=gcd(n,d),sn=n/g,sd=d/g;return sd===1?''+sn:'<sup>'+sn+'</sup>/<sub>'+sd+'</sub>';}
+function cv(c,v){if(c===1)return v;if(c===-1)return '–'+v;if(c<0)return '–'+Math.abs(c)+v;return c+v;}
+function nth(m,c){
+  var mp=m===1?'n':m===-1?'–n':(m<0?'–'+Math.abs(m)+'n':m+'n');
+  return mp+(c>0?' + '+c:c<0?' – '+Math.abs(c):'');
+}
+function qnth(a,b,c){
+  var ap=a===1?'n²':a+'n²';
+  var bp=b===1?' + n':b===-1?' – n':b>0?' + '+b+'n':b<0?' – '+Math.abs(b)+'n':'';
+  var cp=c>0?' + '+c:c<0?' – '+Math.abs(c):'';
+  return ap+bp+cp;
+}
+
+function setTier(t){
+  tier=t;
+  document.getElementById('btnF').classList.toggle('active',t==='F');
+  document.getElementById('btnH').classList.toggle('active',t==='H');
+  generate();
+}
+function rnd(a){return a[Math.floor(Math.random()*a.length)];}
+function ri(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function sh(a){var arr=[...a];for(var i=arr.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}return arr;}
+
+function r1dp(){var a=ri(1,99),b=ri(1,9),c=ri(1,9);return {q:'Round '+(a+b/10+c/100).toFixed(2)+' to 1 decimal place'};}
+function r2dp(){var a=ri(1,99),b=ri(1,9),c=ri(1,9),d=ri(1,9);return {q:'Round '+(a+b/10+c/100+d/1000).toFixed(3)+' to 2 decimal places'};}
+function rni(n){
+  if(n===10)return {q:'Round '+(ri(10,99)*10+ri(1,9))+' to the nearest 10'};
+  if(n===100)return {q:'Round '+(ri(1,9)*1000+ri(10,99)*10+ri(1,9))+' to the nearest 100'};
+  return {q:'Round '+(ri(1,9)*10000+ri(100,999)*10+ri(1,9))+' to the nearest 1000'};
+}
+function rsf(sf){
+  if(sf===1){var o=[(ri(1,9)+ri(1,9)/10+ri(1,9)/100).toFixed(2),(ri(10,99)+ri(1,9)/10).toFixed(1)];return {q:'Round '+rnd(o)+' to 1 significant figure'};}
+  if(sf===2){var o=[(ri(10,99)+ri(1,9)/10+ri(1,9)/100).toFixed(2),(ri(100,999)+ri(1,9)/10).toFixed(1)];return {q:'Round '+rnd(o)+' to 2 significant figures'};}
+  var o=[(ri(10,99)+ri(1,9)/10+ri(1,9)/100+ri(1,9)/1000).toFixed(3),(ri(100,999)+ri(1,9)/10+ri(1,9)/100).toFixed(2)];
+  return {q:'Round '+rnd(o)+' to 3 significant figures'};
+}
+
+var TRIG=[
+  {q:'Write down the exact value of sin(0°)'},{q:'Write down the exact value of sin(30°)'},
+  {q:'Write down the exact value of sin(45°)'},{q:'Write down the exact value of sin(60°)'},
+  {q:'Write down the exact value of sin(90°)'},{q:'Write down the exact value of cos(0°)'},
+  {q:'Write down the exact value of cos(30°)'},{q:'Write down the exact value of cos(45°)'},
+  {q:'Write down the exact value of cos(60°)'},{q:'Write down the exact value of cos(90°)'},
+  {q:'Write down the exact value of tan(0°)'},{q:'Write down the exact value of tan(30°)'},
+  {q:'Write down the exact value of tan(45°)'},{q:'Write down the exact value of tan(60°)'},
+];
+
+function seqAF(){
+  var a=ri(1,10),d=ri(1,6)*rnd([1,-1]),ts=[a,a+d,a+2*d,a+3*d,a+4*d],t=ri(1,4);
+  if(t===1)return {q:'Write the next two terms: '+ts.slice(0,4).join(', ')+', __, __'};
+  if(t===2)return {q:'nth term = '+nth(d,a-d)+'. Write the first 3 terms.'};
+  if(t===3)return {q:'Find the nth term of: '+ts.slice(0,5).join(', ')};
+  return {q:'nth term = '+nth(d,a-d)+'. What is the 100th term?'};
+}
+function seqAH(){
+  var a=ri(-5,10),d=ri(1,8)*rnd([1,-1]),ts=[a,a+d,a+2*d,a+3*d,a+4*d],t=ri(1,4);
+  if(t===1)return {q:'Write the next two terms: '+ts.slice(0,4).join(', ')+', __, __'};
+  if(t===2)return {q:'nth term = '+nth(d,a-d)+'. Write the first 3 terms.'};
+  if(t===3)return {q:'Find the nth term of: '+ts.slice(0,5).join(', ')};
+  return {q:'nth term = '+nth(d,a-d)+'. What is the 100th term?'};
+}
+function seqG(){
+  var a=ri(1,5),r=rnd([2,3,-2,3]),ts=[a,a*r,a*r*r,a*r*r*r];
+  if(ri(1,2)===1)return {q:'Write the next two terms: '+ts.slice(0,3).join(', ')+', __, __'};
+  return {q:'A geometric sequence starts '+a+', '+(a*r)+', '+(a*r*r)+'. What is the common ratio?'};
+}
+function seqQ(){
+  var a=ri(1,3),b=ri(0,4),c=ri(0,5),tf=function(n){return a*n*n+b*n+c;};
+  var ts=[tf(1),tf(2),tf(3),tf(4),tf(5)],t=ri(1,3);
+  if(t===1)return {q:'Write the next two terms: '+ts.slice(0,4).join(', ')+', __, __'};
+  if(t===2)return {q:'nth term = '+qnth(a,b,c)+'. Find the 10th term.'};
+  return {q:'Find the nth term of the quadratic sequence: '+ts.slice(0,5).join(', ')};
+}
+
+function sfQ(){
+  var t=rnd(['toSF','toSF','fromSF']);
+  if(t==='toSF'){
+    // Generate a large or small ordinary number and ask pupil to write in standard form
+    var coef=(ri(1,9)*10+ri(0,9))/10; // e.g. 3.5, 7.2, 1.8
+    var exp=rnd([3,4,5,6,-2,-3]);
+    var num=coef*Math.pow(10,exp);
+    var dispNum;
+    if(exp>=0){
+      dispNum=num.toLocaleString('en-GB',{maximumFractionDigits:0});
+    } else {
+      dispNum=num.toFixed(Math.abs(exp)+1).replace(/\.?0+$/,'');
+    }
+    return {q:'Write '+dispNum+' in standard form'};
+  } else {
+    // Give a number in standard form, ask for the ordinary number
+    var coef=(ri(1,9)*10+ri(0,9))/10;
+    var exp=rnd([3,4,5,-2,-3]);
+    var coefStr=coef.toFixed(1);
+    return {q:'Write '+coefStr+' × 10<sup>'+exp+'</sup> as an ordinary number'};
+  }
+}
+
+// Format a term: c = coefficient, v = variable part (HTML), first = is first term in expression
+function tm(c,v,first){
+  var a=Math.abs(c), co=(a===1&&v!=='')?'':a;
+  var t=co+v;
+  if(first) return (c<0?'\u2013':'')+t;
+  return (c<0?' \u2013 ':' + ')+t;
+}
+
+// Collecting like terms, e.g. 3x² + 5x³ – 7x² + x³  (Foundation uses x² and x)
+function collectLikeQ(higher){
+  var vA='x<sup>2</sup>', vB=higher?'x<sup>3</sup>':'x';
+  var cs=[], ok=false, tries=0;
+  while(!ok&&tries<50){
+    tries++; cs=[];
+    for(var i=0;i<4;i++){cs.push(ri(1,9)*rnd([1,-1]));}
+    ok=(cs[0]+cs[2]!==0)&&(cs[1]+cs[3]!==0);
+  }
+  var vs=[vA,vB,vA,vB];
+  var order=sh([0,1,2,3]);
+  var out='';
+  for(var k=0;k<4;k++){out+=tm(cs[order[k]],vs[order[k]],k===0);}
+  return {q:'Simplify fully '+out};
+}
+
+// Expanding a single bracket, e.g. –3x(x + 2y – 4xy)
+function expandQ(higher){
+  var outerC, pool, n;
+  if(higher){
+    outerC=ri(2,6)*rnd([1,-1]);
+    pool=['x','y','x<sup>2</sup>','xy',''];
+    n=3;
+  } else {
+    outerC=ri(2,6)*rnd([1,1,-1]);
+    pool=['x','y',''];
+    n=ri(2,3);
+  }
+  var chosen=sh(pool).slice(0,n);
+  var inside='';
+  for(var k=0;k<n;k++){inside+=tm(ri(1,6)*rnd([1,-1]),chosen[k],k===0);}
+  return {q:'Expand '+cv(outerC,'x')+'('+inside+')'};
+}
+
+// Area of a triangle from base and height (product kept even so the area is a whole number)
+function triangleAreaQ(){
+  var b,h;
+  do{b=ri(3,12);h=ri(3,12);}while((b*h)%2!==0);
+  return {q:'Find the area of a triangle with base '+b+' cm and height '+h+' cm.'};
+}
+
+function shape3DQ(){
+  var shapes=[
+    {name:'triangular prism', edges:9, faces:5, vertices:6},
+    {name:'cube', edges:12, faces:6, vertices:8},
+    {name:'cuboid', edges:12, faces:6, vertices:8},
+    {name:'square-based pyramid', edges:8, faces:5, vertices:5},
+    {name:'triangular-based pyramid', edges:6, faces:4, vertices:4}
+  ];
+  var idx=Math.floor(Math.random()*shapes.length);
+  var s=shapes[idx];
+  var props=['edges','faces','vertices'];
+  var prop=props[Math.floor(Math.random()*3)];
+  return {q:'How many '+prop+' does a '+s.name+' have?'};
+}
+
+function fQ(cat){
+  if(cat==='number'){
+    if(Math.random()<0.35)return sfQ();
+    var t=ri(1,11);
+    if(t===1)return rnd([r1dp,r2dp,function(){return rni(rnd([10,100,1000]));}])();
+    if(t===2){return sfQ();}
+    if(t===3){var n=ri(2,9),m=ri(2,9);var prod=n*1000*m*10000;return {q:'Work out '+n+'000 × '+m+'0 000. Give your answer in standard form.'};}
+
+    if(t===4){var a=ri(2,9),b=ri(2,9);return {q:'Work out (–'+a+') × (–'+b+')'};}
+    if(t===5){var a=ri(2,9);return {q:'Work out (–'+a+')<sup>2</sup>'};}
+    if(t===6){var a=ri(2,5);return {q:'Work out '+a+'<sup>3</sup>'};}
+    if(t===7){var sq=[4,9,16,25,36,49,64,81,100,121,144];return {q:'Work out √'+rnd(sq)};}
+    if(t===8){
+      var pvStr, pvChars, pvPos, pvAttempts=0;
+      do {
+        pvAttempts++;
+        var pvType=ri(1,4);
+        if(pvType===1) pvStr=''+ri(100,999);
+        else if(pvType===2) pvStr=''+ri(1000,9999);
+        else if(pvType===3) pvStr=''+ri(10000,99999);
+        else {
+          var pvW=ri(10,999),pvD1=ri(1,9),pvD2=ri(1,9);
+          pvStr=pvW+'.'+pvD1+pvD2;
+        }
+        pvChars=pvStr.split('');
+        // only positions where digit is non-zero, non-dot, AND appears exactly once in the string
+        pvPos=[];
+        for(var pi=0;pi<pvChars.length;pi++){
+          var ch=pvChars[pi];
+          if(ch!=='.'&&ch!=='0'&&pvStr.split(ch).length-1===1) pvPos.push(pi);
+        }
+      } while(pvPos.length===0&&pvAttempts<20);
+      var pvChosen=pvPos[ri(0,pvPos.length-1)];
+      return {q:'Write down the value of the digit '+pvChars[pvChosen]+' in '+pvStr};
+    }
+    if(t===9){var p=rnd([10,20,25,50]),v=ri(2,9)*20;return {q:'Work out '+p+'% of '+v};}
+    if(t===10){var ps=[[3,15],[4,20],[5,25],[6,30],[3,24],[5,45]],pr=rnd(ps);return {q:'Write down all the factors of '+(pr[0]*pr[1])};}
+    return {q:'Work out '+ri(500,999)+' – '+ri(100,499)};
+  }
+  if(cat==='algebra'){
+    var ar=Math.random();
+    if(ar<0.2)return collectLikeQ(false);
+    if(ar<0.4)return expandQ(false);
+    var t=ri(1,10);
+    if(t===1){var m=ri(2,9),c=ri(1,9);return {q:'Work out the gradient of the line y = '+cv(m,'x')+' + '+c};}
+    if(t===2){var m=ri(2,9),c=ri(1,9);return {q:'Write down the y-intercept of y = '+cv(m,'x')+' + '+c};}
+    if(t===3){var a=ri(2,6),b=ri(2,9);return {q:'Multiply out '+a+'('+b+' – x)'};}
+    if(t===4){var a=ri(2,5),b=ri(2,5),c=ri(1,9);return {q:'Multiply out '+a+'('+cv(b,'x')+' + '+c+')'};}
+    if(t===5){var n=ri(2,8);return {q:'Simplify fully x + '+cv(n,'x')};}
+    if(t===6)return {q:'Simplify fully y + y + y'};
+    if(t===7){var a=ri(4,9),b=ri(1,9),c=ri(1,a-1),d=ri(1,9);return {q:'Simplify fully '+cv(a,'m')+' + '+b+' – '+cv(c,'m')+' + '+d};}
+    if(t===8){var c=ri(2,9),n=ri(2,9);return {q:'Solve '+cv(c,'x')+' = '+c*n};}
+    if(t===9){var n=ri(2,9),c=ri(1,8);return {q:'Solve –'+c+' + y = '+n};}
+    var c=ri(1,8);return {q:'Rearrange y = w – '+c+' to make w the subject'};
+  }
+  if(cat==='ratio'){
+    var t=ri(1,8);
+    if(t===1){var km=ri(2,5)*8;return {q:'Convert '+km+' km to miles. (8 km = 5 miles)'};}
+    if(t===2){var c=ri(2,5),l=ri(2,7);return {q:'Wins : losses = '+c+':'+l+'. What fraction of matches does the player win?'};}
+    if(t===3){var it=ri(3,6),uc=ri(2,9)*10;return {q:it+' items cost £'+(it*uc/100).toFixed(2)+'. How much do 2 cost?'};}
+    if(t===4){var p=rnd([10,20,25,50]),v=ri(2,9)*20;return {q:'Work out '+p+'% of £'+v};}
+    if(t===5){var a=ri(2,8),b=ri(a+1,12);return {q:'Write '+a+':'+b+' in the form 1:n. Find n.'};}
+    if(t===6){var n=ri(1,3),d=ri(n+1,5),v=d*ri(2,9)*10;return {q:'Work out '+frac(n,d)+' of '+v};}
+    if(t===7){var sp=ri(2,8),tm=ri(1,5)*5;return {q:'A car travels '+sp+' miles in '+tm+' minutes. Find the average speed in mph.'};}
+    return {q:'Write 0.35 as a percentage'};
+  }
+  if(cat==='geometry'){
+    var t=ri(1,8);
+    if(t===1){var ang=rnd([120,125,130,135,140,145,150,155]);return {q:'AB is a straight line. One angle is '+ang+'°. Work out angle x.'};}
+    if(t===2){var a=ri(20,70),b=ri(20,Math.min(70,159-a));return {q:'Two angles in a triangle are '+a+'° and '+b+'°. Work out the third angle.'};}
+    if(t===3)return shape3DQ();
+    if(t===4)return shape3DQ();
+    if(t===5)return shape3DQ();
+    if(t===6){var l=ri(3,9),w=ri(2,l-1);return {q:'Find the area of a rectangle with sides '+l+' cm and '+w+' cm.'};}
+    if(t===7)return triangleAreaQ();
+    var s=ri(3,9);return {q:'Find the perimeter of a square with side '+s+' cm.'};
+  }
+  if(cat==='stats'){
+    var t=ri(1,5);
+    if(t===1){var ns=sh([ri(1,4),ri(5,9),ri(3,7),ri(2,5),ri(6,9),ri(1,4)]);return {q:'Find the median of: '+ns.join(', ')};}
+    if(t===2){var d=ri(1,5);return {q:'Probability of rolling a '+d+' on a fair six-sided dice. Give as a fraction.'};}
+    if(t===3){var g=ri(2,4),ng=ri(3,8);return {q:'Glasses : no glasses = '+g+':'+ng+'. What fraction of students wear glasses?'};}
+    if(t===4){var r=ri(2,7),b=ri(2,7);return {q:'A bag has '+r+' red and '+b+' blue balls. Write P(red) as a fraction in its simplest form.'};}
+    var ns=[ri(2,6),ri(7,12),ri(4,9),ri(1,5),ri(8,15)];return {q:'Find the range of: '+ns.join(', ')};
+  }
+  if(cat==='sequences')return seqAF();
+  return {q:'Work out 5 × 8'};
+}
+
+function hQ(cat){
+  if(cat==='number'){
+    if(Math.random()<0.35)return sfQ();
+    var t=ri(1,8);
+    if(t===1){var a=ri(2,5);return {q:'Work out the value of '+a+'<sup>−2</sup>'};}
+    if(t===2){var n=ri(2,8);return {q:'Work out '+n+'<sup>0</sup>'};}
+    if(t===3)return {q:'Convert 0.2̄8 to a fraction in its simplest form'};
+    if(t===4)return {q:'Rationalise the denominator and simplify: 10 / (3√5)'};
+    if(t===5)return {q:'Work out the value of 9<sup>−½</sup>'};
+    if(t===6)return rsf(rnd([1,2,3]));
+    if(t===7)return sfQ();
+    return r2dp();
+  }
+  if(cat==='algebra'){
+    var ar=Math.random();
+    if(ar<0.2)return collectLikeQ(true);
+    if(ar<0.4)return expandQ(true);
+    var t=ri(1,10);
+    if(t===1)return {q:'Factorise 3x² + 11x – 20'};
+    if(t===2){var c=ri(2,8),d=ri(1,9),n=ri(2,9);return {q:'f(x) = '+cv(c,'x')+' − '+d+'. Work out f('+n+')'};}
+    if(t===3){var a=ri(1,4),b=ri(1,6),gv=ri(2,5);return {q:'f(x) = x − '+a+', g(x) = '+cv(gv,'x')+' − '+b+'. Work out fg('+ri(2,6)+')'};}
+    if(t===4)return {q:'Express x² + 8x – 5 in the form (x + a)² – b'};
+    if(t===5)return {q:'Factorise fully x³ – 49x'};
+    if(t===6)return {q:'Write down the solution to x² &lt; 16'};
+    if(t===7)return {q:'Factorise 25a² – b²'};
+    if(t===8){var a=ri(2,7);return {q:'Factorise fully '+cv(a,'x')+'³ – '+(a*4)+'x'};}
+    if(t===9)return {q:'Factorise 3x² – 16x – 12'};
+    var n=ri(2,7);return {q:'Simplify fully '+cv(n*4,'w')+' / '+cv(n,'w')};
+  }
+  if(cat==='ratio'){
+    var t=ri(1,6);
+    if(t===1){var sp=ri(3,9),tm=ri(1,4)*5;return {q:'A car travels '+sp+' miles in '+tm+' minutes. Find the average speed in mph.'};}
+    if(t===2){var p=rnd([15,20,30,35]),v=ri(2,8)*100;return {q:'Increase £'+v+' by '+p+'%'};}
+    if(t===3){var p=rnd([10,20,25]),v=ri(3,9)*100;return {q:'A price of £'+v+' is reduced by '+p+'%. Find the new price.'};}
+    if(t===4){var a=ri(2,5),b=ri(a+1,9),tot=(a+b)*ri(2,6);return {q:'Divide £'+tot+' in the ratio '+a+':'+b};}
+    if(t===5)return {q:'Convert 24 km to miles. Use 8 km = 5 miles.'};
+    var n=ri(1,3),d=ri(n+1,5),v=d*ri(2,9)*10;return {q:'Work out '+frac(n,d)+' of '+v};
+  }
+  if(cat==='geometry'){
+    var t=ri(1,8);
+    if(t===1){var r=ri(2,8);return {q:'A circle has equation x² + y² = '+(r*r)+'. Write down the radius.'};}
+    if(t===2){var a=ri(20,70),b=ri(20,Math.min(70,159-a));return {q:'Two angles in a triangle are '+a+'° and '+b+'°. Find the third angle.'};}
+    if(t===3)return {q:'A right-angled triangle has sides 3 cm and 4 cm (not the hypotenuse). Find the hypotenuse.'};
+    if(t===4){var l=ri(3,9),w=ri(2,l-1);return {q:'A rectangle has sides '+l+' cm and '+w+' cm. Find the area.'};}
+
+    if(t===5){var r=ri(2,7);return {q:'Circumference of a circle, radius '+r+' cm. Give answer in terms of π.'};}
+    if(t===6){var ang=rnd([120,125,130,140,145,150]);return {q:'AB is a straight line. One angle is '+ang+'°. Work out angle x.'};}
+    if(t===7)return triangleAreaQ();
+    return shape3DQ();
+  }
+  if(cat==='stats'){
+    var t=ri(1,5);
+    if(t===1){var ns=sh([ri(1,5),ri(5,9),ri(3,7),ri(2,6),ri(4,8)]);return {q:'Find the median of: '+ns.join(', ')};}
+    if(t===2){var r=ri(2,5),b=ri(2,5),g=ri(2,5);return {q:'A bag has '+r+' red, '+b+' blue, '+g+' green balls. Find P(red) as a fraction in its simplest form.'};}
+    if(t===3){var ns=[ri(2,6),ri(4,8),ri(5,9),ri(3,7)];return {q:'Work out the mean of: '+ns.join(', ')};}
+    if(t===4)return {q:'P(event) = 0.35. Find P(event does NOT happen).'};
+    var d=ri(1,5);return {q:'Probability of rolling a '+d+' on a fair six-sided dice. Give as a fraction.'};
+  }
+  if(cat==='sequences'){
+    var tp=rnd(['arith','arith','geo','quad']);
+    if(tp==='arith')return seqAH();
+    if(tp==='geo')return seqG();
+    return seqQ();
+  }
+  return {q:'Work out √49'};
+}
+
+function generate(){
+  var qs=[];
+  var cats=tier==='F'
+    ?{number:2,algebra:2,ratio:2,geometry:2,stats:1,sequences:1}
+    :{algebra:2,ratio:2,geometry:2,number:1,stats:1,sequences:2};
+  Object.keys(cats).forEach(function(c){
+    for(var i=0;i<cats[c];i++)qs.push(tier==='F'?fQ(c):hQ(c));
+  });
+  if(Math.random()<0.5){var idx=ri(0,qs.length-1);qs[idx]=rnd(TRIG);}
+  currentQs=sh(qs);
+  renderTable();
+}
+
+function renderTable(){
+  var h='<table class="q-table">';
+  for(var r=0;r<5;r++){
+    h+='<tr>';
+    var iL=r, iR=r+5;
+    var qL=currentQs[iL]||{q:''}, qR=currentQs[iR]||{q:''};
+    h+='<td>'
+      +'<button class="regen-btn" onclick="regenOne('+iL+')" title="Regenerate this question">&#8635;</button>'
+      +'<div class="q-row"><span class="q-num">Q'+(iL+1)+'</span><span class="q-text">'+qL.q+'</span></div>'
+      +'</td>';
+    h+='<td>'
+      +'<button class="regen-btn" onclick="regenOne('+iR+')" title="Regenerate this question">&#8635;</button>'
+      +'<div class="q-row"><span class="q-num">Q'+(iR+1)+'</span><span class="q-text">'+qR.q+'</span></div>'
+      +'</td>';
+    h+='</tr>';
+  }
+  h+='</table>';
+  document.getElementById('qtable').innerHTML=h;
+}
+
+function regenOne(i){
+  var cats=tier==='F'
+    ?['number','number','algebra','algebra','ratio','ratio','geometry','geometry','stats','sequences']
+    :['algebra','algebra','ratio','ratio','geometry','geometry','number','stats','sequences','sequences'];
+  var cat=cats[i];
+  var newQ=tier==='F'?fQ(cat):hQ(cat);
+  currentQs[i]=newQ;
+  renderTable();
+}
+
+function openFS(){
+  var g=document.getElementById('fsGrid');
+  g.innerHTML='';
+  // Place Q1-Q5 in left column (col 1), Q6-Q10 in right column (col 2)
+  for(var r=0;r<5;r++){
+    var dL=document.createElement('div');
+    dL.className='fs-cell';
+    dL.style.gridColumn='1';
+    dL.style.gridRow=''+(r+1);
+    dL.innerHTML='<span class="fs-qnum">Q'+(r+1)+'</span><span class="fs-qtext">'+(currentQs[r]||{q:''}).q+'</span>';
+    g.appendChild(dL);
+    var dR=document.createElement('div');
+    dR.className='fs-cell';
+    dR.style.gridColumn='2';
+    dR.style.gridRow=''+(r+1);
+    dR.innerHTML='<span class="fs-qnum">Q'+(r+6)+'</span><span class="fs-qtext">'+(currentQs[r+5]||{q:''}).q+'</span>';
+    g.appendChild(dR);
+  }
+  document.getElementById('fsOverlay').style.display='block';
+}
+function closeFS(){document.getElementById('fsOverlay').style.display='none';}
+
+function getFilename(){
+  var now=new Date();
+  var pad=function(n){return n.toString().padStart(2,'0');};
+  return 'ten1mw'
+    +String(now.getFullYear()).slice(2)
+    +pad(now.getMonth()+1)
+    +pad(now.getDate())
+    +pad(now.getHours())
+    +pad(now.getMinutes())
+    +'.jpg';
+}
+
+function buildPrintHTML(){
+  var dateSpan=printDate
+    ?'<span style="margin-left:auto;font-size:11px;opacity:0.92;white-space:nowrap;padding-left:12px;">'+printDate+'</span>'
+    :'';
+  var makeHalf=function(){
+    var rows='';
+    for(var r=0;r<5;r++){
+      var iL=r, iR=r+5;
+      var qL=currentQs[iL]||{q:''}, qR=currentQs[iR]||{q:''};
+      rows+='<tr>'
+        +'<td><div class="qrow"><span class="qn">Q'+(iL+1)+'</span><span class="qt">'+qL.q+'</span></div><div class="ansbox"></div></td>'
+        +'<td><div class="qrow"><span class="qn">Q'+(iR+1)+'</span><span class="qt">'+qR.q+'</span></div><div class="ansbox"></div></td>'
+        +'</tr>';
+    }
+    return '<table>'+rows+'</table>';
+  };
+  var css='*{box-sizing:border-box;margin:0;padding:0}'
+    +'html,body{width:210mm;height:297mm;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-weight:400}'
+    +'@page{size:A4 portrait;margin:4mm}'
+    +'.page{width:100%;height:289mm;display:flex;flex-direction:column;}'
+    +'.gap{height:10mm;flex-shrink:0;}'
+    +'.half{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;}'
+    +'.banner{background:#6B0000;color:#fff;padding:5px 10px;font-size:14px;font-weight:400;border-radius:4px;margin-bottom:3px;display:flex;align-items:center;flex-shrink:0;}'
+    +'table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1;}'
+    +'td{border:1.5px solid #333;padding:4px 8px;width:50%;vertical-align:top;}'
+    +'.qrow{display:flex;align-items:flex-start;gap:5px;margin-bottom:2px;}'
+    +'.qn{color:#6B0000;font-size:11px;white-space:nowrap;padding-top:1px;}'
+    +'.qt{font-size:12px;line-height:1.35;}'
+    +'.ansbox{border:1px solid #bbb;height:14mm;width:100%;border-radius:2px;}';
+  return '<!DOCTYPE html><html><head><title>Do Now</title><style>'+css+'</style></head><body>'
+    +'<div class="page">'
+    +'<div class="half"><div class="banner">'+getBannerTitle()+dateSpan+'</div>'+makeHalf()+'</div>'
+    +'<div class="gap"></div>'
+    +'<div class="half"><div class="banner">'+getBannerTitle()+dateSpan+'</div>'+makeHalf()+'</div>'
+    +'</div>'
+    +'</body></html>';
+}
+
+function doDownload(){
+  var filename=getFilename();
+  var W=1920,H=1080;
+  var dateStr=printDate?'<span style="margin-left:auto;font-size:24px;opacity:0.92;letter-spacing:0.02em;">'+printDate+'</span>':'';
+  var bannerH=76;
+  var rowH=Math.floor((H-bannerH)/5);
+  var qnSize=26,qtSize=26;
+  // Build left column Q1-Q5 and right column Q6-Q10
+  var leftRows='',rightRows='';
+  for(var r=0;r<5;r++){
+    var qL=currentQs[r]||{q:''};
+    var qR=currentQs[r+5]||{q:''};
+    leftRows+='<tr><td><div class="qrow"><span class="qn">Q'+(r+1)+'</span><span class="qt">'+qL.q+'</span></div></td></tr>';
+    rightRows+='<tr><td><div class="qrow"><span class="qn">Q'+(r+6)+'</span><span class="qt">'+qR.q+'</span></div></td></tr>';
+  }
+  var css='*{box-sizing:border-box;margin:0;padding:0}'
+    +'html,body{width:'+W+'px;height:'+H+'px;font-family:Helvetica,Arial,sans-serif;font-weight:400;background:#fff;letter-spacing:0.025em;overflow:hidden;}'
+    +'.wrap{width:'+W+'px;height:'+H+'px;display:flex;flex-direction:column;}'
+    +'.banner{background:#6B0000;color:#fff;padding:0 32px;height:'+bannerH+'px;display:flex;align-items:center;flex-shrink:0;}'
+    +'.banner h1{font-size:40px;font-weight:400;color:#fff;letter-spacing:0.03em;}'
+    +'.cols{display:flex;flex:1;min-height:0;}'
+    +'.col{flex:1;display:flex;flex-direction:column;}'
+    +'table{width:100%;border-collapse:collapse;flex:1;table-layout:fixed;height:100%;}'
+    +'tr{height:'+rowH+'px;}'
+    +'td{border:2px solid #444;padding:14px 24px;vertical-align:top;}'
+    +'.qrow{display:flex;align-items:flex-start;gap:12px;}'
+    +'.qn{color:#6B0000;font-size:'+qnSize+'px;white-space:nowrap;padding-top:2px;letter-spacing:0.02em;}'
+    +'.qt{font-size:'+qtSize+'px;line-height:1.45;letter-spacing:0.025em;}';
+  var html='<!DOCTYPE html><html><head><style>'+css+'</style></head><body>'
+    +'<div class="wrap">'
+    +'<div class="banner"><h1>'+getBannerTitle()+'</h1>'+dateStr+'</div>'
+    +'<div class="cols">'
+    +'<div class="col"><table>'+leftRows+'</table></div>'
+    +'<div class="col"><table>'+rightRows+'</table></div>'
+    +'</div>'
+    +'</div></body></html>';
+  var iframe=document.createElement('iframe');
+  iframe.style.cssText='position:fixed;top:-9999px;left:-9999px;width:'+W+'px;height:'+H+'px;border:none;visibility:hidden;';
+  document.body.appendChild(iframe);
+  iframe.contentDocument.open();
+  iframe.contentDocument.write(html);
+  iframe.contentDocument.close();
+  setTimeout(function(){
+    html2canvas(iframe.contentDocument.body,{
+      scale:1,
+      width:W,
+      height:H,
+      useCORS:true,
+      backgroundColor:'#ffffff'
+    }).then(function(canvas){
+      var link=document.createElement('a');
+      link.download=filename;
+      link.href=canvas.toDataURL('image/jpeg',0.95);
+      link.click();
+      document.body.removeChild(iframe);
+    });
+  },500);
+}
+
+function doPrintAndDownload(){
+  doDownload();
+  doPrint();
+}
+
+function doPrint(){
+  var win=window.open('','_blank');
+  var html=buildPrintHTML()
+    .replace('</body></html>','<script>window.onafterprint=function(){window.close();};window.onload=function(){window.print();};<\/script></body></html>');
+  win.document.write(html);
+  win.document.close();
+}
+
+generate();
+</script>
+</body>
+</html>
